@@ -1,0 +1,8 @@
+{
+  "name": "Remix Remix LogoFlow Studio",
+  "description": "Transform static logos into high-quality, lightweight 3D animations optimized for modern web performance.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
