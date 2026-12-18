@@ -30,6 +30,10 @@ import {
   type StageConfig,
   type StageMetrics,
 } from './three/stageScene';
+import {
+  AsciiStageOverlay,
+  type AsciiStageHandle,
+} from './components/AsciiStageOverlay';
 import { ExportModal } from './components/ExportModal';
 import { IntroPreloader } from './components/IntroPreloader';
 import { StudioControlDock } from './components/StudioControlDock';
@@ -110,8 +114,11 @@ export default function App() {
   const stageRootRef = useRef<HTMLDivElement>(null);
   const canvasHostRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<LogoStageController | null>(null);
+  const asciiStageRef = useRef<AsciiStageHandle | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const nativeFsActiveRef = useRef<boolean>(false);
+
+  const isAsciiMode = loopPreset === 'ascii';
 
   const stageConfig: StageConfig = useMemo(
     () => ({
@@ -127,6 +134,7 @@ export default function App() {
       manualLoadProgress,
       fullscreenView,
       dockCollapsed,
+      suspended: isAsciiMode,
     }),
     [
       loopPreset,
@@ -141,6 +149,7 @@ export default function App() {
       manualLoadProgress,
       fullscreenView,
       dockCollapsed,
+      isAsciiMode,
     ]
   );
 
@@ -217,21 +226,42 @@ export default function App() {
     });
   }, []);
 
+  const handleZoomBy = useCallback((factor: number) => {
+    if (isAsciiMode) {
+      setZoom((prev) => {
+        const next = Math.max(0.65, Math.min(4.5, prev * factor));
+        return Math.round(next * 100) / 100;
+      });
+    } else {
+      controllerRef.current?.zoomBy(factor);
+    }
+  }, [isAsciiMode]);
+
   const handleZoomIn = useCallback(() => {
-    controllerRef.current?.zoomBy(1.28);
-  }, []);
+    handleZoomBy(1.28);
+  }, [handleZoomBy]);
 
   const handleZoomOut = useCallback(() => {
-    controllerRef.current?.zoomBy(1 / 1.28);
-  }, []);
+    handleZoomBy(1 / 1.28);
+  }, [handleZoomBy]);
 
   const handleResetZoom = useCallback(() => {
-    controllerRef.current?.resetView();
-  }, []);
+    if (isAsciiMode) {
+      setZoom(1.0);
+      asciiStageRef.current?.resetView();
+    } else {
+      controllerRef.current?.resetView();
+    }
+  }, [isAsciiMode]);
 
   const handleFocusHalo = useCallback(() => {
-    controllerRef.current?.focusHalo();
-  }, []);
+    if (isAsciiMode) {
+      setZoom(2.2);
+      asciiStageRef.current?.focusHalo();
+    } else {
+      controllerRef.current?.focusHalo();
+    }
+  }, [isAsciiMode]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -255,13 +285,13 @@ export default function App() {
         }
       } else if (e.key === '+' || e.key === '=') {
         e.preventDefault();
-        controllerRef.current?.zoomBy(1.25);
+        handleZoomBy(1.25);
       } else if (e.key === '-' || e.key === '_') {
         e.preventDefault();
-        controllerRef.current?.zoomBy(1 / 1.25);
+        handleZoomBy(1 / 1.25);
       } else if (e.key === '0') {
         e.preventDefault();
-        controllerRef.current?.resetView();
+        handleResetZoom();
       } else if (e.key === 'h' || e.key === 'H') {
         setDockCollapsed((prev) => !prev);
       } else if (e.key === ' ') {
@@ -269,12 +299,23 @@ export default function App() {
         setPaused((prev) => !prev);
       } else if (e.key === 'r' || e.key === 'R') {
         setManualLoadProgress(null);
-        controllerRef.current?.replayIntro();
+        if (isAsciiMode) {
+          asciiStageRef.current?.replayIntro();
+        } else {
+          controllerRef.current?.replayIntro();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [exportOpen, fullscreenView, handleToggleFullscreen]);
+  }, [
+    exportOpen,
+    fullscreenView,
+    handleToggleFullscreen,
+    handleZoomBy,
+    handleResetZoom,
+    isAsciiMode,
+  ]);
 
   const handleLoadSvgFile = useCallback((file: File) => {
     setUploadError(null);
@@ -312,7 +353,11 @@ export default function App() {
         } catch {
           // ignore quota errors
         }
-        controllerRef.current?.replayIntro();
+        if (isAsciiMode) {
+          asciiStageRef.current?.replayIntro();
+        } else {
+          controllerRef.current?.replayIntro();
+        }
       } else {
         if (!content.startsWith('data:image/')) {
           setUploadError('Kon het PNG-bestand niet inlezen.');
@@ -335,7 +380,11 @@ export default function App() {
         } catch {
           // ignore quota errors for large PNGs
         }
-        controllerRef.current?.replayIntro();
+        if (isAsciiMode) {
+          asciiStageRef.current?.replayIntro();
+        } else {
+          controllerRef.current?.replayIntro();
+        }
       }
     };
     reader.onerror = () => {
@@ -346,7 +395,7 @@ export default function App() {
     } else {
       reader.readAsDataURL(file);
     }
-  }, []);
+  }, [isAsciiMode]);
 
   const handleFileInputChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -380,14 +429,22 @@ export default function App() {
   const handleReplayIntro = useCallback(() => {
     setPaused(false);
     setManualLoadProgress(null);
-    controllerRef.current?.replayIntro();
-  }, []);
+    if (isAsciiMode) {
+      asciiStageRef.current?.replayIntro();
+    } else {
+      controllerRef.current?.replayIntro();
+    }
+  }, [isAsciiMode]);
 
   const handleResetAutoLoad = useCallback(() => {
     setManualLoadProgress(null);
     setPaused(false);
-    controllerRef.current?.replayIntro();
-  }, []);
+    if (isAsciiMode) {
+      asciiStageRef.current?.replayIntro();
+    } else {
+      controllerRef.current?.replayIntro();
+    }
+  }, [isAsciiMode]);
 
   const handleClearCustomSvg = useCallback(() => {
     setCustomLogo(null);
@@ -399,15 +456,19 @@ export default function App() {
   }, []);
 
   const handleDownloadPng = useCallback(() => {
-    const dataUrl = controllerRef.current?.capturePngDataUrl(true);
+    const dataUrl = isAsciiMode
+      ? asciiStageRef.current?.capturePngDataUrl(true)
+      : controllerRef.current?.capturePngDataUrl(true);
     if (!dataUrl) return;
     const link = document.createElement('a');
     link.href = dataUrl;
-    link.download = `vlv-motion-logo-${stageShape}-transparant.png`;
+    link.download = isAsciiMode
+      ? `vlv-ascii-logo-${stageShape}-transparant.png`
+      : `vlv-motion-logo-${stageShape}-transparant.png`;
     document.body.appendChild(link);
     link.click();
     link.remove();
-  }, [stageShape]);
+  }, [isAsciiMode, stageShape]);
 
   const activeLogoName = customLogo ? customLogo.name : 'VLV Logo';
   // Keep studio chrome 100% visible & interactive whenever user manually scrubs load progress
@@ -458,7 +519,32 @@ export default function App() {
       {/* Dedicated isolated WebGL canvas host */}
       <div
         ref={canvasHostRef}
-        className="absolute inset-0 z-0 h-full w-full cursor-grab active:cursor-grabbing touch-none"
+        aria-hidden={isAsciiMode}
+        className={`absolute inset-0 z-0 h-full w-full cursor-grab active:cursor-grabbing touch-none transition-opacity duration-300 ${
+          isAsciiMode ? 'opacity-0 pointer-events-none' : 'opacity-100'
+        }`}
+      />
+
+      {/* Real-ASCII Variation Stage (pure live animated ASCII characters) */}
+      <AsciiStageOverlay
+        ref={asciiStageRef}
+        active={isAsciiMode}
+        stageShape={stageShape}
+        backdrop={backdrop}
+        goldMode={goldMode}
+        glowFx={glowFx}
+        speed={speed}
+        paused={paused}
+        reducedMotion={reducedMotion}
+        manualLoadProgress={manualLoadProgress}
+        fullscreenView={fullscreenView}
+        dockCollapsed={dockCollapsed}
+        zoom={zoom}
+        customLogo={customLogo}
+        skipIntroInitial={skipIntroInitial}
+        onIntroUpdate={setIntroState}
+        onZoomBy={handleZoomBy}
+        onResetZoom={handleResetZoom}
       />
 
       {/* Minimal Top Bar (3-zone contract) */}
@@ -658,6 +744,7 @@ export default function App() {
       <IntroPreloader
         intro={introState}
         backdrop={backdrop}
+        asciiMode={isAsciiMode}
         hidden={manualLoadProgress !== null}
       />
 
@@ -670,9 +757,13 @@ export default function App() {
         loopPreset={loopPreset}
         stageShape={stageShape}
         backdrop={backdrop}
+        goldMode={goldMode}
         glowFx={glowFx}
         speed={speed}
         metrics={metrics}
+        getAsciiSnapshot={() =>
+          asciiStageRef.current?.getCurrentAsciiText() ?? ''
+        }
         onImportSvg={() => fileInputRef.current?.click()}
         onDownloadPng={handleDownloadPng}
       />

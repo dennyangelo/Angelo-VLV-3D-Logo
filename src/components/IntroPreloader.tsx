@@ -1,8 +1,11 @@
+import { formatAsciiLoaderLine } from '../ascii/asciiEngine';
 import type { IntroTimelineState, StageBackdrop } from '../motion/choreography';
 
 interface IntroPreloaderProps {
   intro: IntroTimelineState;
   backdrop: StageBackdrop;
+  /** Render authentic real-ASCII loader bar & spinner when ASCII Variation is active */
+  asciiMode?: boolean;
   /** Suppress the floating hairline while the user manually scrubs the dock slider */
   hidden?: boolean;
 }
@@ -15,6 +18,7 @@ interface IntroPreloaderProps {
 export function IntroPreloader({
   intro,
   backdrop,
+  asciiMode = false,
   hidden = false,
 }: IntroPreloaderProps) {
   if (hidden || intro.isSettled || intro.veilOpacity <= 0.005) {
@@ -24,9 +28,61 @@ export function IntroPreloader({
   const isLight = backdrop === 'gallery';
   const paddedPercent = String(intro.loaderPercent).padStart(2, '0');
 
+  if (asciiMode) {
+    // Exit cleanly as the bottom dock fades in (zero overlap during 78%..100% handoff!)
+    const asciiLoaderOpacity = Math.max(
+      0,
+      Math.min(1, intro.veilOpacity * (1 - intro.chromeOpacity * 1.25))
+    );
+    if (asciiLoaderOpacity <= 0.01) {
+      return null;
+    }
+
+    const asciiLoader = formatAsciiLoaderLine(
+      intro.loaderPercent,
+      intro.progress * 2.8,
+      24
+    );
+
+    return (
+      <div
+        data-testid="intro-preloader"
+        data-loader-mode="ascii"
+        aria-live="polite"
+        style={{
+          opacity: asciiLoaderOpacity,
+          transform: `translate3d(0, ${intro.veilTranslateY}px, 0)`,
+        }}
+        className={`fixed inset-x-0 bottom-10 sm:bottom-12 z-30 flex justify-center pointer-events-none px-4 ${
+          isLight ? 'text-[#111215]' : 'text-[#F4F2ED]'
+        }`}
+      >
+        <div className="flex flex-col items-center gap-1.5 font-[family-name:var(--font-mono)] text-xs">
+          <div className="flex items-center gap-2 text-[11px] opacity-75">
+            <span>VLV</span>
+            <span aria-hidden="true">·</span>
+            <span>ASCII Loader</span>
+          </div>
+          <div className="flex items-center gap-2 whitespace-pre tabular-nums">
+            <span className={isLight ? 'text-[#996C08] font-semibold' : 'text-[#E6BA3C] font-semibold'}>
+              {asciiLoader.spinner}
+            </span>
+            <span className={isLight ? 'text-[#141519]' : 'text-[#F2F0EB]'}>
+              {asciiLoader.bar}
+            </span>
+            <span className={isLight ? 'text-[#996C08] font-semibold' : 'text-[#E6BA3C] font-semibold'}>
+              {asciiLoader.percentText}
+            </span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       data-testid="intro-preloader"
+      data-loader-mode="3d"
       aria-live="polite"
       style={{
         opacity: intro.veilOpacity,

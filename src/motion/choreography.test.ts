@@ -104,6 +104,7 @@ test('intro(100%) hands off to loop(0s) with ZERO discontinuity across ALL 6 sce
     'light-sweep',
     'pendulum',
     'levitation',
+    'ascii',
   ];
 
   for (const preset of presets) {
@@ -185,6 +186,7 @@ test('all 6 loop presets remain strictly seamless and periodic', () => {
     'light-sweep',
     'pendulum',
     'levitation',
+    'ascii',
   ];
   for (const preset of presets) {
     const a = computeLoopPose(0, preset, 0, 0, false);

@@ -1,3 +1,4 @@
+import { VLV_ASCII_A_LINES } from '../ascii/asciiEngine';
 import type {
   LoopPreset,
   StageBackdrop,
@@ -9,20 +10,174 @@ export interface ExportSnippetOptions {
   loopPreset: LoopPreset;
   stageShape: StageShape;
   backdrop: StageBackdrop;
+  goldMode?: boolean;
   glowFx: boolean;
   speed: number;
   customSvgText?: string | null;
 }
 
+function buildAsciiEmbedSnippet(opts: ExportSnippetOptions): string {
+  const serializedA = JSON.stringify(VLV_ASCII_A_LINES, null, 2);
+  const bgColor =
+    opts.backdrop === 'gallery'
+      ? '#F4F2ED'
+      : opts.backdrop === 'warm-dark'
+        ? '#12100E'
+        : '#070709';
+  const bodyColor =
+    opts.backdrop === 'gallery'
+      ? opts.goldMode
+        ? '#8B620A'
+        : '#141519'
+      : opts.goldMode
+        ? '#E4BC4E'
+        : '#F2F0EB';
+  const goldColor = opts.backdrop === 'gallery' ? '#996C08' : '#E6BA3C';
+  const ringColor =
+    opts.backdrop === 'gallery'
+      ? '#565C68'
+      : opts.goldMode
+        ? '#C69A32'
+        : '#9DA6B6';
+
+  return `// VLV ASCII Motion Logo & Loader — ${opts.logoName} (${opts.stageShape === 'circle' ? 'Rondje' : 'Volledig'})
+// 100% pure ASCII tekens (0 KB WebGL), inclusief geanimeerde ASCII cirkel, tekenende halo & ASCII loader
+import { useEffect, useState } from 'react';
+
+const COLS = 76;
+const ROWS = 41;
+const VLV_A = ${serializedA};
+const DECODE = ['.', ':', '-', '=', '+', 'o', 'g', 'Q', '@'];
+const SPINNER = ['|', '/', '-', '\\\\'];
+
+const tangentChar = (a: number) => {
+  const tx = -Math.sin(a), ty = Math.cos(a);
+  const slope = Math.abs(ty) / Math.max(0.0001, Math.abs(tx));
+  if (slope < 0.44) return '-';
+  if (slope > 2.05) return '|';
+  return tx * ty >= 0 ? '\\\\' : '/';
+};
+
+export function VlvAsciiLoader({ loadProgress }: { loadProgress?: number }) {
+  const [frame, setFrame] = useState<{ text: string; loader: string; pct: number }>({
+    text: '',
+    loader: '',
+    pct: 0,
+  });
+
+  useEffect(() => {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let raf = 0;
+    let last = performance.now();
+    let introT = reduced ? 2.8 : 0;
+    let loopT = 0;
+    const speed = ${opts.speed.toFixed(2)};
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.1, Math.max(0.001, (now - last) * 0.001));
+      last = now;
+
+      const p = typeof loadProgress === 'number'
+        ? Math.max(0, Math.min(1, loadProgress / 100))
+        : (introT = Math.min(2.8, introT + dt)) / 2.8;
+      const settled = p >= 0.999;
+      if (settled && !reduced) loopT += dt * speed;
+
+      const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(' '));
+      const cx = (COLS - 1) * 0.5;
+      const cy = (ROWS - 1) * 0.5;
+${
+  opts.stageShape === 'circle'
+    ? `
+      // Clean mathematical outer ASCII circle (clockwise from 12 o'clock)
+      const rimEnd = settled ? 1 : Math.min(1, p / 0.44);
+      const sparkU = settled ? (loopT % 6.4) / 6.4 : rimEnd;
+      for (let i = 0; i <= 240; i++) {
+        const u = i / 240;
+        if (u > rimEnd) continue;
+        const a = -Math.PI * 0.5 + u * Math.PI * 2;
+        const x = Math.round(cx + Math.cos(a) * 33.0);
+        const y = Math.round(cy + Math.sin(a) * 18.6);
+        let d = Math.abs(u - sparkU);
+        if (d > 0.5) d = 1 - d;
+        if (x >= 0 && x < COLS && y >= 0 && y < ROWS) {
+          grid[y][x] = d < 0.015 ? '*' : tangentChar(a);
+        }
+      }`
+    : ''
+}
+      // Calligraphic VLV 'a' with 3D horizontal turn & ASCII character decode
+      const rotY = settled ? Math.sin((loopT / 6.4) * Math.PI * 2) * 0.24 : (1 - Math.min(1, Math.max(0, (p - 0.06) / 0.7))) * -1.32;
+      const sx = Math.max(0.24, Math.abs(Math.cos(rotY)));
+      for (let r = 0; r < VLV_A.length; r++) {
+        for (let c = 0; c < VLV_A[r].length; c++) {
+          const ch = VLV_A[r][c];
+          if (ch === ' ') continue;
+          const cellP = settled ? 1 : Math.max(0, Math.min(1, (p - (0.08 + ((1 - c / 47) * 0.35 + (r / 17) * 0.35) * 0.5)) / 0.18));
+          if (cellP <= 0.01) continue;
+          const x = Math.round(cx + (c - 22.5) * sx);
+          const y = Math.round(cy + 1.8 + (r - 8.5));
+          if (x >= 0 && x < COLS && y >= 0 && y < ROWS) {
+            grid[y][x] = cellP < 0.94 ? DECODE[Math.floor(cellP * (DECODE.length - 1))] : ch;
+          }
+        }
+      }
+
+      // Animated ASCII Halo above the VLV 'a' crown
+      const haloEnd = settled ? 1 : Math.max(0, Math.min(1, (p - 0.42) / 0.52));
+      for (let i = 0; i <= 96; i++) {
+        const u = i / 96;
+        if (u > haloEnd) continue;
+        const a = Math.PI + u * Math.PI * 2;
+        const x = Math.round(cx + 5.6 * sx + Math.cos(a) * 8.4 * sx);
+        const y = Math.round(cy - 10.2 + Math.sin(a) * 1.95);
+        if (x >= 0 && x < COLS && y >= 0 && y < ROWS) {
+          grid[y][x] = Math.cos(a) < -0.84 ? '(' : Math.cos(a) > 0.84 ? ')' : Math.sin(a) > 0.25 ? '=' : '-';
+        }
+      }
+
+      const pct = Math.round(p * 100);
+      const filled = Math.floor((pct / 100) * 22);
+      const bar = '='.repeat(filled) + (pct > 0 && pct < 100 && filled < 22 ? '>' : '') + '.'.repeat(Math.max(0, 22 - filled - (pct > 0 && pct < 100 && filled < 22 ? 1 : 0)));
+      const spin = pct >= 100 ? '*' : SPINNER[Math.floor(p * 28) % 4];
+
+      setFrame({
+        text: grid.map((row) => row.join('')).join('\\n'),
+        loader: \`\${spin} [\${bar}] \${String(pct).padStart(3, '0')}%\`,
+        pct,
+      });
+      raf = requestAnimationFrame(tick);
+    };
+
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [loadProgress]);
+
+  return (
+    <div style={{ background: '${bgColor}', color: '${bodyColor}', display: 'grid', placeItems: 'center', minHeight: '100vh' }}>
+      <div style={{ textAlign: 'center', fontFamily: '"JetBrains Mono", monospace' }}>
+        <pre style={{ margin: 0, fontSize: 12, lineHeight: 1.08, color: '${bodyColor}', textShadow: ${opts.glowFx ? `'0 0 10px ${goldColor}44'` : `'none'`} }}>
+          {frame.text}
+        </pre>
+        {frame.pct < 100 && (
+          <div style={{ marginTop: 12, fontSize: 12, color: '${ringColor}' }}>{frame.loader}</div>
+        )}
+      </div>
+    </div>
+  );
+}
+`;
+}
+
 /**
- * Generates a lightweight, production-ready React + Three.js web component
- * tailored specifically to the VLV logo (or user's imported SVG), including:
- * - Optional external `loadProgress?: number` (0..100) prop with continuous damping & C² easing
- * - 100% seamless handoff from intro (100%) into the active loop scene
- * - Rigidly mounted architectural 3D Golden Halo with 3D volumetric Fresnel Glow FX
- * - Transparent WebGL background & optional animated circular medallion
+ * Generates a lightweight, production-ready React web component tailored to the
+ * active preset (either Three.js 3D logo or zero-dependency real-ASCII loader/animation).
  */
 export function buildWebEmbedSnippet(opts: ExportSnippetOptions): string {
+  if (opts.loopPreset === 'ascii') {
+    return buildAsciiEmbedSnippet(opts);
+  }
+
   const hasSvg = Boolean(opts.customSvgText);
   const escapedSvg = opts.customSvgText
     ? opts.customSvgText.replace(/`/g, '\\`').replace(/\$\{/g, '\\${')

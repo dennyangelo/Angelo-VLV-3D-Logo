@@ -60,6 +60,7 @@ const LOOP_OPTIONS: Array<{ id: LoopPreset; label: string }> = [
   { id: 'light-sweep', label: 'Lichtveeg' },
   { id: 'pendulum', label: 'Pendel' },
   { id: 'levitation', label: 'Zwevend' },
+  { id: 'ascii', label: 'ASCII' },
 ];
 
 const SHAPE_OPTIONS: Array<{ id: StageShape; label: string }> = [

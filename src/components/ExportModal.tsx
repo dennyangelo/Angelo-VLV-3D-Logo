@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Copy, Download, Upload, X } from 'lucide-react';
+import { Check, Copy, Download, Terminal, Upload, X } from 'lucide-react';
 import type {
   LoopPreset,
   StageBackdrop,
@@ -16,9 +16,11 @@ interface ExportModalProps {
   loopPreset: LoopPreset;
   stageShape: StageShape;
   backdrop: StageBackdrop;
+  goldMode?: boolean;
   glowFx: boolean;
   speed: number;
   metrics: StageMetrics;
+  getAsciiSnapshot?: () => string;
   onImportSvg: () => void;
   onDownloadPng: () => void;
 }
@@ -31,13 +33,16 @@ export function ExportModal({
   loopPreset,
   stageShape,
   backdrop,
+  goldMode = false,
   glowFx,
   speed,
   metrics,
+  getAsciiSnapshot,
   onImportSvg,
   onDownloadPng,
 }: ExportModalProps) {
   const [copied, setCopied] = useState(false);
+  const [copiedAscii, setCopiedAscii] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -50,33 +55,50 @@ export function ExportModal({
 
   if (!open) return null;
 
+  const isAscii = loopPreset === 'ascii';
+
   const snippet = buildWebEmbedSnippet({
     logoName,
     loopPreset,
     stageShape,
     backdrop,
+    goldMode,
     glowFx,
     speed,
     customSvgText,
   });
 
-  const handleCopy = async () => {
+  const copyText = async (text: string, onSuccess: () => void) => {
     try {
-      await navigator.clipboard.writeText(snippet);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      await navigator.clipboard.writeText(text);
+      onSuccess();
     } catch {
       const textarea = document.createElement('textarea');
-      textarea.value = snippet;
+      textarea.value = text;
       textarea.style.position = 'fixed';
       textarea.style.opacity = '0';
       document.body.appendChild(textarea);
       textarea.select();
       document.execCommand('copy');
       textarea.remove();
+      onSuccess();
+    }
+  };
+
+  const handleCopy = () => {
+    void copyText(snippet, () => {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
-    }
+    });
+  };
+
+  const handleCopyAsciiFrame = () => {
+    const raw = getAsciiSnapshot?.() ?? '';
+    if (!raw) return;
+    void copyText(raw, () => {
+      setCopiedAscii(true);
+      window.setTimeout(() => setCopiedAscii(false), 2000);
+    });
   };
 
   return (
@@ -97,15 +119,23 @@ export function ExportModal({
               id="export-modal-title"
               className="font-[family-name:var(--font-display)] text-lg font-bold tracking-tight"
             >
-              Exporteer VLV animatie
+              {isAscii ? 'Exporteer ASCII animatie & loader' : 'Exporteer VLV animatie'}
             </h2>
             <p className="mt-0.5 text-xs text-[#F4F2ED]/60">
               {logoName} · {stageShape === 'circle' ? 'Rondje' : 'Volledig'} ·{' '}
               {glowFx ? 'Glow FX aan' : 'Glow FX uit'} ·{' '}
-              <span className="font-[family-name:var(--font-mono)] tabular-nums">
-                {metrics.triangles.toLocaleString('nl-NL')}
-              </span>{' '}
-              vlakken
+              {isAscii ? (
+                <span className="font-[family-name:var(--font-mono)] tabular-nums">
+                  76×41 ASCII
+                </span>
+              ) : (
+                <>
+                  <span className="font-[family-name:var(--font-mono)] tabular-nums">
+                    {metrics.triangles.toLocaleString('nl-NL')}
+                  </span>{' '}
+                  vlakken
+                </>
+              )}
             </p>
           </div>
           <button
@@ -122,19 +152,41 @@ export function ExportModal({
         <div className="flex-1 overflow-auto p-6">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#F4F2ED]/70">
             <span>
-              {customSvgText
-                ? 'Jouw geïmporteerde SVG is direct ingebed in de exportcode.'
-                : 'Importeer optioneel jouw .svg bestand om het direct in de code in te bedden.'}
+              {isAscii
+                ? 'Zelfstandige React ASCII loader & animatie zonder WebGL-afhankelijkheid.'
+                : customSvgText
+                  ? 'Jouw geïmporteerde SVG is direct ingebed in de exportcode.'
+                  : 'Importeer optioneel jouw .svg bestand om het direct in de code in te bedden.'}
             </span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onImportSvg}
-                className="cursor-pointer inline-flex items-center gap-1.5 rounded-lg border border-[#D8AE3B]/45 px-3 py-1.5 text-xs font-medium text-[#F5D678] hover:bg-[#D8AE3B]/15 transition-colors focus-visible:outline-2 focus-visible:outline-[#D8AE3B]"
-              >
-                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{customSvgText ? 'Andere SVG / PNG' : 'Importeer SVG / PNG'}</span>
-              </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {isAscii ? (
+                <button
+                  type="button"
+                  onClick={handleCopyAsciiFrame}
+                  className="cursor-pointer inline-flex items-center gap-1.5 rounded-lg border border-[#D8AE3B]/45 px-3 py-1.5 text-xs font-medium text-[#F5D678] hover:bg-[#D8AE3B]/15 transition-colors focus-visible:outline-2 focus-visible:outline-[#D8AE3B]"
+                >
+                  {copiedAscii ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>ASCII gekopieerd</span>
+                    </>
+                  ) : (
+                    <>
+                      <Terminal className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Kopieer ASCII tekst</span>
+                    </>
+                  )}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onImportSvg}
+                  className="cursor-pointer inline-flex items-center gap-1.5 rounded-lg border border-[#D8AE3B]/45 px-3 py-1.5 text-xs font-medium text-[#F5D678] hover:bg-[#D8AE3B]/15 transition-colors focus-visible:outline-2 focus-visible:outline-[#D8AE3B]"
+                >
+                  <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{customSvgText ? 'Andere SVG / PNG' : 'Importeer SVG / PNG'}</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onDownloadPng}
@@ -154,7 +206,9 @@ export function ExportModal({
         {/* Modal Footer */}
         <div className="flex items-center justify-between border-t border-white/10 px-6 py-4">
           <span className="text-xs text-[#F4F2ED]/55">
-            Inclusief tekenende 3D halo, Glow FX en prefers-reduced-motion
+            {isAscii
+              ? 'Inclusief geanimeerde ASCII cirkel, tekenende halo, ASCII loader & reduced-motion'
+              : 'Inclusief tekenende 3D halo, Glow FX en prefers-reduced-motion'}
           </span>
           <div className="flex items-center gap-3">
             <button

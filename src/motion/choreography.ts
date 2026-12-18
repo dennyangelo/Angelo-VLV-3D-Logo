@@ -4,7 +4,8 @@ export type LoopPreset =
   | 'orbit'
   | 'light-sweep'
   | 'pendulum'
-  | 'levitation';
+  | 'levitation'
+  | 'ascii';
 export type StageShape = 'circle' | 'full';
 export type StageBackdrop = 'obsidian' | 'warm-dark' | 'gallery';
 export type LogoPartRole = 'body' | 'halo' | 'yellow-accent';
@@ -466,9 +467,9 @@ export function computeHaloDrawState(
   const poiseY = Math.sin(loopTheta) * 0.011;
   const poiseTiltZ = Math.sin(loopTheta) * 0.012;
 
-  // All showcase scenes except 'halo-draw' keep a 100% solid architectural 3D halo ring
+  // All showcase scenes except 'halo-draw' and 'ascii' keep a 100% solid architectural 3D halo ring
   // with an orbiting champagne specular glint (never vanishes halfway through Orbit!).
-  if (preset !== 'halo-draw') {
+  if (preset !== 'halo-draw' && preset !== 'ascii') {
     const glintWave = 0.5 - 0.5 * Math.cos(loopTheta);
     const breathWave = Math.sin(loopTheta);
     const extraGlow = preset === 'levitation' ? 0.16 * breathWave : 0.1 * breathWave;
@@ -753,6 +754,20 @@ export function computeLoopPose(
         rotZ: Math.sin(theta) * 0.032,
         lightSweepAngle: theta,
         lightOrbitStrength: 0.55,
+      };
+    }
+
+    case 'ascii': {
+      // Sculptural ASCII Variation: crisp breathing poise with subtle 3D perspective sway & light sweep
+      return {
+        posX: 0,
+        posY: Math.sin(theta) * 0.022,
+        posZ: 0,
+        rotX: Math.sin(theta) * 0.02 + py * 0.05,
+        rotY: Math.sin(theta) * 0.26 + px * 0.24,
+        rotZ: 0,
+        lightSweepAngle: theta,
+        lightOrbitStrength: 0.65,
       };
     }
   }

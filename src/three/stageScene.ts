@@ -57,6 +57,8 @@ export interface StageConfig {
   fullscreenView: boolean;
   /** True when bottom dock is collapsed */
   dockCollapsed: boolean;
+  /** Suspends WebGL render ticks while an alternate renderer (e.g. ASCII Variation) is active */
+  suspended?: boolean;
 }
 
 export interface StageMetrics {
@@ -1212,8 +1214,17 @@ totalEmissiveRadiance += closureGold * uClosureFlash * (0.20 + 0.46 * uGlowFx);`
       next.fullscreenView !== this.config.fullscreenView ||
       next.dockCollapsed !== this.config.dockCollapsed;
     const prevManual = this.config.manualLoadProgress;
+    const prevSuspended = Boolean(this.config.suspended);
+    const nextSuspended = Boolean(next.suspended);
 
     this.config = { ...next };
+
+    if (nextSuspended && !prevSuspended) {
+      this.cancelScheduledFrame();
+    } else if (!nextSuspended && prevSuspended) {
+      this.lastTimestamp = performance.now();
+      this.scheduleNextTick();
+    }
 
     // When entering manual scrub mode for the first time, sync from current intro progress
     if (prevManual === null && next.manualLoadProgress !== null) {
@@ -1766,7 +1777,7 @@ totalEmissiveRadiance += closureGold * uClosureFlash * (0.20 + 0.46 * uGlowFx);`
   }
 
   private tick(): void {
-    if (this.disposed) return;
+    if (this.disposed || this.config.suspended) return;
     const now = performance.now();
     const rawDt = Math.max(0.001, (now - this.lastTimestamp) / 1000);
     const dt = Math.min(0.1, rawDt);
